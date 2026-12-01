@@ -3,12 +3,12 @@
 orgs:
   open-component-model:
     admins:
+    - 8R0WNI3
     - fabianburth
     - frewilhelm
     - jakobmoellerdev
     - LF-Europe
     members:
-    - 8R0WNI3
     - a-thaler
     - AleksandarSavchev
     - alexbass01
@@ -29,6 +29,7 @@ orgs:
       Admins:
         description: Admins for the Open Component Model Organization
         maintainers:
+        - 8R0WNI3
         - fabianburth
         - frewilhelm
         - jakobmoellerdev
