@@ -207,7 +207,6 @@ orgs:
         description: NeoNephos Github Account Administrators
         maintainers:
         - jakobmoellerdev
-        - Skarlso
         - ntnn
         privacy: closed
         repos:
