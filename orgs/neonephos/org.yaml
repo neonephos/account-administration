@@ -183,22 +183,22 @@ orgs:
       TAC:
         description: Members of the Technical Advisory Council
         maintainers:
-        - fmui
+        - ariexi
         - CowFreedom
-        - ScheererJ
+        - fmui
         - jakobmoellerdev
         members:
         - afritzler
-        - ariexi
         - BugRoger
         - Fannon
         - gehoern
         - hardl
         - maximilianbraun
         - mengliwg
-        - othylmann
         - nnicora
+        - othylmann
         - rquerio
+        - ScheererJ
         - TobiasDeppeTSI
         - trevex
         - uwe-mayer
@@ -207,6 +207,7 @@ orgs:
           account-administration: triage
           compliance-scan: triage
           guidelines-development: admin
+          Sandbox: read
           tac: admin
       account-administrators:
         description: NeoNephos Github Account Administrators
