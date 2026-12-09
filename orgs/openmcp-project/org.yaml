@@ -24,7 +24,6 @@ orgs:
       - dattito
       - Diaphteiros
       - dwlou
-      - enrico-kaack-comp
       - frewilhelm
       - gergely-szabo-sap
       - GenosseOtt
@@ -56,6 +55,7 @@ orgs:
       - hs-martinbg
       - jokercho
       - denib13
+      - moelsayed
     teams:
       contributors:
         description: OpenControlPlane contributors
@@ -72,7 +72,6 @@ orgs:
           - dattito
           - Diaphteiros
           - dwlou
-          - enrico-kaack-comp
           - frewilhelm
           - gergely-szabo-sap
           - GenosseOtt
@@ -103,6 +102,7 @@ orgs:
           - hs-martinbg
           - jokercho
           - denib13
+          - moelsayed
       # Roles and Responsibilities:
       # https://github.com/openmcp-project/community/blob/main/sig-core/README.md
       sig-core-approvers:
