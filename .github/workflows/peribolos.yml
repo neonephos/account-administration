@@ -15,8 +15,11 @@
 # SECURITY: pull_request_target exposes secrets, so we MUST NOT execute any
 # fork-controlled code. The reconcile job therefore:
 #   1. Checks out the trusted BASE ref (its Taskfile, workflow, admin scripts).
-#   2. Overlays ONLY the PR's orgs/**/org.yaml *data* files (pure YAML that
-#      peribolos parses — never executed) via `git checkout <pr-sha> -- orgs`.
+#   2. Overlays ONLY the PR's orgs/ *data* (pure YAML that peribolos parses —
+#      never executed): a sparse checkout of the PR head SHA into .pr/, whose
+#      orgs/ replaces the base one (symlinks rejected).
+#   3. Allows only GitHub-org-shaped directory names, since they reach shell
+#      via the matrix and the Taskfile's {{.ORG}} interpolation.
 # It never checks out or runs the fork's Taskfile.yml / admin/** / workflow.
 #
 # The org matrix is discovered dynamically from orgs/*/org.yaml, so onboarding a
@@ -73,34 +76,50 @@ jobs:
       orgs: ${{ steps.list.outputs.orgs }}
     steps:
       - name: Checkout base
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # SECURITY (pull_request_target): overlay ONLY the fork PR's org.yaml data
-      # so a PR that adds a brand-new org dir is still discovered & dry-run.
-      # Pure YAML data — never fork code. No-op on push/dispatch.
+      # SECURITY (pull_request_target): fetch ONLY orgs/ of the PR head commit
+      # into a side directory and swap it in as data (parsed, never executed).
+      # actions/checkout >= v7 / v4.4.0 refuses fork PR commits under
+      # pull_request_target unless allow-unsafe-pr-checkout is set; it is
+      # acceptable here only because nothing but orgs/ is kept. No-op on
+      # push/dispatch.
+      - name: Checkout PR org configs
+        if: github.event_name == 'pull_request_target'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: .pr
+          sparse-checkout: orgs
+          persist-credentials: false
+          allow-unsafe-pr-checkout: true
+
       - name: Overlay PR org configs
         if: github.event_name == 'pull_request_target'
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          git fetch --no-tags --depth=1 origin "refs/pull/${PR_NUMBER}/head"
-          got=$(git rev-parse FETCH_HEAD)
-          if [ "$got" != "$PR_SHA" ]; then
-            echo "::error::PR head moved during run (expected $PR_SHA, got $got); refusing to dry-run stale/mismatched data"
+          if [ -n "$(find .pr/orgs -type l -print -quit)" ]; then
+            echo "::error::symlinks under orgs/ are not allowed"
             exit 1
           fi
-          git checkout "$PR_SHA" -- orgs
+          rm -rf orgs
+          mv .pr/orgs orgs
+          rm -rf .pr
 
       - name: List org configs
         id: list
         run: |
-          orgs=$(find orgs -mindepth 2 -maxdepth 2 -name org.yaml -printf '%h\n' \
+          names=$(find orgs -mindepth 2 -maxdepth 2 -name org.yaml -printf '%h\n' \
             | xargs -r -n1 basename \
-            | sort \
-            | jq -R . | jq -sc .)
+            | sort)
+          # Org dir names come from the PR on pull_request_target and end up in
+          # shell (Taskfile interpolates {{.ORG}}), so allow GitHub org names only.
+          if bad=$(printf '%s\n' "$names" | grep -Ev '^[A-Za-z0-9][A-Za-z0-9-]{0,38}$'); then
+            echo "::error::invalid org directory name(s): $bad"
+            exit 1
+          fi
+          orgs=$(printf '%s\n' "$names" | jq -R . | jq -sc .)
           echo "orgs=$orgs" >> "$GITHUB_OUTPUT"
           echo "discovered orgs: $orgs"
 
@@ -121,27 +140,36 @@ jobs:
         org: ${{ fromJSON(needs.discover-orgs.outputs.orgs) }}
     steps:
       - name: Checkout base
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # SECURITY (pull_request_target): overlay ONLY the fork PR's org.yaml data
-      # onto the trusted base checkout, so peribolos dry-runs the PROPOSED config
-      # without ever checking out or executing fork code (Taskfile/admin/**).
-      # Pure YAML data. No-op on push/dispatch.
+      # SECURITY (pull_request_target): fetch ONLY orgs/ of the PR head commit
+      # into a side directory and swap it in as data (parsed, never executed).
+      # actions/checkout >= v7 / v4.4.0 refuses fork PR commits under
+      # pull_request_target unless allow-unsafe-pr-checkout is set; it is
+      # acceptable here only because nothing but orgs/ is kept. No-op on
+      # push/dispatch.
+      - name: Checkout PR org configs
+        if: github.event_name == 'pull_request_target'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: .pr
+          sparse-checkout: orgs
+          persist-credentials: false
+          allow-unsafe-pr-checkout: true
+
       - name: Overlay PR org configs
         if: github.event_name == 'pull_request_target'
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          git fetch --no-tags --depth=1 origin "refs/pull/${PR_NUMBER}/head"
-          got=$(git rev-parse FETCH_HEAD)
-          if [ "$got" != "$PR_SHA" ]; then
-            echo "::error::PR head moved during run (expected $PR_SHA, got $got); refusing to dry-run stale/mismatched data"
+          if [ -n "$(find .pr/orgs -type l -print -quit)" ]; then
+            echo "::error::symlinks under orgs/ are not allowed"
             exit 1
           fi
-          git checkout "$PR_SHA" -- orgs
+          rm -rf orgs
+          mv .pr/orgs orgs
+          rm -rf .pr
 
       - name: Install Task
         uses: arduino/setup-task@c0bc642852239c2689f73f4ea6459c29405f3c52 # v3.0.0
@@ -168,4 +196,5 @@ jobs:
         env:
           CONFIRM: ${{ github.event_name != 'pull_request_target' && 'true' || 'false' }}
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: task reconcile ORG=${{ matrix.org }} CONFIRM="$CONFIRM"
+          ORG: ${{ matrix.org }}
+        run: task reconcile ORG="$ORG" CONFIRM="$CONFIRM"
