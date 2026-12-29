@@ -184,6 +184,7 @@ orgs:
               sig-marketing-social-media: maintain
               social-media: maintain
               website-2: maintain
+              neonephos_website: maintain
       TAC:
         description: Members of the Technical Advisory Council
         maintainers:
@@ -269,5 +270,6 @@ orgs:
         maintainers:
         - CowFreedom
         members:
+        - banannadreams
         - OrlinVasilev
         privacy: closed
